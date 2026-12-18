@@ -1,12 +1,11 @@
 import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
+import { env } from '../config/env'
 import { HttpError } from '../domain/errors'
 import type { CurrentUser } from '../domain/ticket'
 import type { AttachmentRepository } from '../repositories/attachment-repository'
 import type { TicketService } from './ticket-service'
-
-const uploadDir = process.env.UPLOAD_DIR || '/tmp/balcao/uploads'
 
 const MAX_SIZE = 5 * 1024 * 1024
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'application/pdf', 'text/plain']
@@ -36,6 +35,7 @@ export class AttachmentService {
       throw new HttpError(415, 'unsupported_type', 'Tipo de arquivo não suportado')
     }
 
+    const uploadDir = env.UPLOAD_DIR
     fs.mkdirSync(uploadDir, { recursive: true })
     const storedName = crypto.randomUUID() + path.extname(file.originalname)
     fs.writeFileSync(path.join(uploadDir, storedName), file.buffer)
@@ -60,6 +60,6 @@ export class AttachmentService {
     } catch (err) {
       throw new HttpError(404, 'not_found', 'Anexo não encontrado')
     }
-    return { attachment, filePath: path.join(uploadDir, attachment.storedName) }
+    return { attachment, filePath: path.join(env.UPLOAD_DIR, attachment.storedName) }
   }
 }
