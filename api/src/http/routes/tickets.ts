@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import multer from 'multer'
-import OpenAI from 'openai'
 import { HttpError } from '../../domain/errors'
+import { suggestReply } from '../../integrations/ai-client'
 import { asyncHandler } from '../errors'
 import { requireAuth } from '../middlewares/auth'
 import { attachmentService, authService, ticketService } from '../../services/container'
@@ -109,24 +109,12 @@ router.post(
     const customer = await authService.getById(ticket.customerId)
     const customerName = customer ? customer.name : 'cliente'
 
-    if (process.env.AI_MODE === 'openai') {
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
-        messages: [
-          {
-            role: 'system',
-            content: 'Você é um atendente de suporte. Escreva uma resposta curta e educada, em português, para o chamado.',
-          },
-          { role: 'user', content: `Cliente: ${customerName}\nTítulo: ${ticket.title}\n\n${ticket.description}` },
-        ],
-      })
-      return res.json({ suggestion: completion.choices[0].message.content })
-    }
-
-    res.json({
-      suggestion: `Olá, ${customerName}! Recebemos o seu chamado "${ticket.title}" e a nossa equipe já está analisando.`,
+    const suggestion = await suggestReply({
+      customerName,
+      title: ticket.title,
+      description: ticket.description,
     })
+    res.json({ suggestion })
   }),
 )
 

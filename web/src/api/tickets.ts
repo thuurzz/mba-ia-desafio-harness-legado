@@ -1,6 +1,6 @@
 import { env } from '../config/env'
 import { apiFetch, getToken } from './client'
-import type { TicketCategory, TicketPriority, TicketStatus, TriageStatus } from '../../../api/src/domain/ticket'
+import type { TicketCategory, TicketPriority, TicketStatus, TriageStatus } from '../domain/ticket'
 
 export type Ticket = {
   id: string
