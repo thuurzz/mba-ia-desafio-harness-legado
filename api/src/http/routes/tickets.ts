@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import multer from 'multer'
 import { HttpError } from '../../domain/errors'
+import type { ReplyWithAuthor, Ticket } from '../../domain/ticket'
 import { suggestReply } from '../../integrations/ai-client'
 import { asyncHandler } from '../errors'
 import { requireAuth } from '../middlewares/auth'
@@ -9,7 +10,7 @@ import { attachmentService, authService, ticketService } from '../../services/co
 const router = Router()
 const upload = multer({ storage: multer.memoryStorage() })
 
-export function toTicketJson(t: any) {
+export function toTicketJson(t: Ticket) {
   return {
     id: t.id,
     title: t.title,
@@ -25,7 +26,7 @@ export function toTicketJson(t: any) {
   }
 }
 
-function toReplyJson(r: any) {
+function toReplyJson(r: ReplyWithAuthor) {
   return {
     id: r.id,
     ticketId: r.ticketId,
@@ -41,7 +42,11 @@ router.use(requireAuth)
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    const result = await ticketService.list(req.user, req.query)
+    const query = {
+      status: typeof req.query.status === 'string' ? req.query.status : undefined,
+      page: typeof req.query.page === 'string' ? req.query.page : undefined,
+    }
+    const result = await ticketService.list(req.user, query)
     res.json({ ...result, items: result.items.map(toTicketJson) })
   }),
 )

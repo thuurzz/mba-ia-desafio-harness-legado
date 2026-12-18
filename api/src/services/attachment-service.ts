@@ -57,7 +57,7 @@ export class AttachmentService {
     }
     try {
       await this.tickets.getById(user, attachment.ticketId)
-    } catch (err) {
+    } catch {
       throw new HttpError(404, 'not_found', 'Anexo não encontrado')
     }
     return { attachment, filePath: path.join(env.UPLOAD_DIR, attachment.storedName) }
