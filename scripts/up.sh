@@ -97,15 +97,15 @@ log "migrando banco e carregando seed"
 # Encerra processos anteriores desta cópia (idempotência do "up de novo").
 # ---------------------------------------------------------------------------
 # Encerra processos anteriores desta cópia (idempotência do "up de novo").
-# Mata por PATH da worktree, não por PID — ver pitfall no down.sh.
+# Mata por PATH + comm (só node/esbuild), nunca o shell que invoca o script.
 # Sempre roda (não depende do state.env): processos órfãos de um down que
 # removeu o estado mas não matou tudo também são limpos aqui.
-old_pids="$(pgrep -f "$ROOT" | grep -v -w "$$" || true)"
+old_pids="$(ps -eo pid=,comm=,args= | awk -v r="$ROOT" '$2 ~ /^node/ || $2 == "esbuild" { if (index($0, r)) print $1 }')"
 if [ -n "$old_pids" ]; then
   echo "$old_pids" | xargs -r kill 2>/dev/null || true
   sleep 2
   # segunda passada para netos (esbuild do tsx)
-  old_pids="$(pgrep -f "$ROOT" | grep -v -w "$$" || true)"
+  old_pids="$(ps -eo pid=,comm=,args= | awk -v r="$ROOT" '$2 ~ /^node/ || $2 == "esbuild" { if (index($0, r)) print $1 }')"
   [ -n "$old_pids" ] && echo "$old_pids" | xargs -r kill 2>/dev/null || true
 fi
 

@@ -22,12 +22,10 @@ fi
 # shellcheck disable=SC1090
 source "$STATE"
 
-# Mata todo processo cujo comando aponta para este diretório de trabalho.
-# O pattern usa o caminho real (resolvido) para casar node/tsx/vite/npm/sh.
-# Exclui o próprio processo deste script ($$).
+# Mata todo processo desta cópia de forma segura (só node/esbuild com o path).
 kill_copy() {
   local pids
-  pids="$(pgrep -f "$ROOT" | grep -v -w "$$" || true)"
+  pids="$(ps -eo pid=,comm=,args= | awk -v r="$ROOT" '$2 ~ /^node/ || $2 == "esbuild" { if (index($0, r)) print $1 }')"
   if [ -n "$pids" ]; then
     log "encerrando $(echo "$pids" | wc -l) processo(s) desta cópia"
     echo "$pids" | xargs -r kill 2>/dev/null || true
