@@ -1,0 +1,72 @@
+schema: spec-driven
+
+context: |
+  Tech stack: TypeScript, Node.js >=22, Express + Prisma + Postgres (api/), React + Vite (web/).
+  O "Balcão" é uma central de chamados: clientes abrem chamados, uma IA faz triagem
+  (categoria/prioridade) em segundo plano via worker, atendentes respondem, admin vê stats.
+  A IA roda em modo "fake" por padrão (classifica por palavras-chave, sem chave).
+
+  Estrutura FIXA (o avaliador planta violações nestas pastas; não renomear/mover):
+  - api/src/main.ts (entrada da API)
+  - api/src/config/ (configuração — único lugar onde process.env pode aparecer)
+  - api/src/domain/ (tipos de domínio)
+  - api/src/http/ (app Express, rotas, middlewares, erros)
+  - api/src/services/ (regras de negócio)
+  - api/src/repositories/ (acesso a dados)
+  - api/src/integrations/ (cliente de IA, real e fake)
+  - api/src/jobs/triage-worker.ts (entrada do worker)
+  - web/src/ e web/src/main.tsx (front)
+  - api/src/**/*.test.ts (testes unitários, rodam sem banco)
+  Pode criar outras pastas/arquivos, mas não renomear nem mover as fixas.
+
+  Contas da seed (NÃO podem mudar):
+  - admin: admin@balcao.dev / Admin@123
+  - atendente: agente@balcao.dev / Agente@123
+  - cliente: cliente@balcao.dev / Cliente@123
+
+  Invariantes dos gates (G1-G10) + regras próprias (R1-R2):
+  - G1: zero erro de tipo em api/ e web/
+  - G2: lint sem erro/warning em api/ e web/ (unused var/import + any explícito)
+  - G3: testes unitários api/src/**/*.test.ts passam
+  - G4: nada em api/src/http/ importa @prisma/client nem api/src/repositories/
+  - G5: process.env só em api/src/config/; import.meta.env só em web/src/config/
+  - G6: nada em api/src/services/ importa express/multer/api/src/http/ (incl. import type)
+  - G7: pacote openai só em api/src/integrations/
+  - G8: nada em web/ importa api/ (incl. import type)
+  - G9: sem import circular em api/src/ nem web/src/
+  - G10: sem arquivo/export/dep sem uso em api/ e web/
+  - R1: new PrismaClient( só em api/src/repositories/prisma.ts
+  - R2: JWT_SECRET sem fallback hardcoded (ex.: || 'dev-secret')
+
+  Decisões já tomadas (não reabrir):
+  - Isolamento entre cópias: um DATABASE por cópia no MESMO Postgres (container
+    "balcao-postgres", porta dinâmica), não um Postgres por cópia.
+  - Stack de gates: tsc (G1), ESLint (G2), knip (G10), madge (G9), grep/script próprio (G4-G8, R1, R2).
+  - Agentes de código nas fases de refatoração e validação; harness/scripts o Blue conduz.
+  - Stack NÃO muda: Express, Prisma, Postgres, React, Vite. Worker é processo separado da API.
+
+  O que NÃO pode mudar (comportamento):
+  - API HTTP: rotas, corpos, status, códigos de erro (a suíte caixa-preta é o contrato).
+  - Contas da seed.
+  - IA em modo fake por padrão, sem chave.
+  - Pastas/entradas fixas acima.
+  - Stack: Express, Prisma, Postgres, React, Vite.
+
+  Convenções: commits fase a fase com mensagens claras em pt-BR; nunca publicar/produção
+  sem avisar o Arthur (vê local primeiro); .env fora do git.
+
+rules:
+  proposal:
+    - Keep proposals under 800 words
+    - Always include a "Non-goals" section
+  tasks:
+    - Break tasks into verifiable micro-steps (max ~2h each)
+    - Each task maps to at least one gate invariant or acceptance criterion
+
+operations:
+  apply:
+    guidance:
+      - Write code only; run bounded probes (tsc --noEmit, eslint, vitest run, grep)
+      - Never start a long-lived server or the docker Postgres
+      - Do not run kit-gates/verificar.sh (requires clean git status; the orchestrator runs it)
+      - Respect the fixed folders; never rename or move them
