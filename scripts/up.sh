@@ -98,12 +98,15 @@ log "migrando banco e carregando seed"
 # ---------------------------------------------------------------------------
 # Encerra processos anteriores desta cópia (idempotência do "up de novo").
 # Mata por PATH da worktree, não por PID — ver pitfall no down.sh.
-if [ -f "$STATE" ]; then
+# Sempre roda (não depende do state.env): processos órfãos de um down que
+# removeu o estado mas não matou tudo também são limpos aqui.
+old_pids="$(pgrep -f "$ROOT" | grep -v -w "$$" || true)"
+if [ -n "$old_pids" ]; then
+  echo "$old_pids" | xargs -r kill 2>/dev/null || true
+  sleep 2
+  # segunda passada para netos (esbuild do tsx)
   old_pids="$(pgrep -f "$ROOT" | grep -v -w "$$" || true)"
-  if [ -n "$old_pids" ]; then
-    echo "$old_pids" | xargs -r kill 2>/dev/null || true
-    sleep 1
-  fi
+  [ -n "$old_pids" ] && echo "$old_pids" | xargs -r kill 2>/dev/null || true
 fi
 
 # ---------------------------------------------------------------------------
