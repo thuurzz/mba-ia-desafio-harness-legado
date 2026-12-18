@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Hook pre-commit do Balcão: roda typecheck (G1) e lint (G2) em api/ e web/.
+# Bloqueia o commit se qualquer verificação falhar.
+# Instalado automaticamente em .git/hooks/pre-commit pelo scripts/up.sh.
+set -uo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+
+if [ ! -d "$ROOT/api/node_modules" ] || [ ! -d "$ROOT/web/node_modules" ]; then
+  echo "[pre-commit] ERRO: dependências ausentes (api/node_modules ou web/node_modules)." >&2
+  echo "[pre-commit] Rode ./scripts/up.sh (ou npm ci em api/ e web/) antes de commitar." >&2
+  exit 1
+fi
+
+FAILED=0
+
+run_check() {
+  local label="$1"
+  local dir="$2"
+  shift 2
+  echo "[pre-commit] $label..."
+  if ! (cd "$dir" && "$@"); then
+    echo "[pre-commit] FALHOU: $label" >&2
+    FAILED=1
+  fi
+}
+
+run_check "api typecheck (G1)" "$ROOT/api" ./node_modules/.bin/tsc --noEmit --pretty false
+run_check "web typecheck (G1)" "$ROOT/web" ./node_modules/.bin/tsc --noEmit --pretty false
+run_check "api lint (G2)" "$ROOT/api" ./node_modules/.bin/eslint --max-warnings 0 src prisma test
+run_check "web lint (G2)" "$ROOT/web" ./node_modules/.bin/eslint --max-warnings 0 src
+
+if [ "$FAILED" -ne 0 ]; then
+  echo "[pre-commit] Commit bloqueado. Corrija os erros de tipo/lint acima." >&2
+  exit 1
+fi
+
+echo "[pre-commit] OK (tipo e lint passaram em api e web)."

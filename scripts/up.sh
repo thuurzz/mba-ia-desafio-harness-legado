@@ -14,6 +14,23 @@ mkdir -p "$STATE_DIR"
 log() { echo "[balcao] $*"; }
 
 # ---------------------------------------------------------------------------
+# Hook de Git (pre-commit): instalado automaticamente e de forma idempotente.
+# Usa `git rev-parse --git-path` para funcionar em clone comum e em worktree
+# (onde `.git` é um arquivo, não um diretório).
+# ---------------------------------------------------------------------------
+if [ -f "$ROOT/scripts/pre-commit" ] && git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+  HOOK_REL="$(git -C "$ROOT" rev-parse --git-path hooks/pre-commit)"
+  case "$HOOK_REL" in
+    /*) HOOK_DST="$HOOK_REL" ;;
+    *)  HOOK_DST="$ROOT/$HOOK_REL" ;;
+  esac
+  mkdir -p "$(dirname "$HOOK_DST")"
+  cp "$ROOT/scripts/pre-commit" "$HOOK_DST"
+  chmod +x "$HOOK_DST"
+  log "hook pre-commit instalado em $HOOK_DST"
+fi
+
+# ---------------------------------------------------------------------------
 # Postgres compartilhado (uma instância para todas as cópias).
 # Cada cópia cria o SEU database dentro dele.
 # ---------------------------------------------------------------------------
