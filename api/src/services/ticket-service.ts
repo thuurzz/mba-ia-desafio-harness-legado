@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { HttpError } from '../http/errors'
+import { HttpError } from '../domain/errors'
 import { CurrentUser, Ticket, TICKET_STATUSES, TicketStatus } from '../domain/ticket'
-import { TicketRepository } from '../repositories/ticket-repository'
-import { ReplyRepository } from '../repositories/reply-repository'
+import type { TicketRepository } from '../repositories/ticket-repository'
+import type { ReplyRepository } from '../repositories/reply-repository'
 import { notifyAssignee } from './notification-service'
 
 export const PAGE_SIZE = 20
@@ -19,10 +19,6 @@ const createTicketSchema = z.object({
 const replySchema = z.object({
   body: z.string().trim().min(1, 'A resposta não pode ser vazia').max(5000, 'A resposta pode ter no máximo 5000 caracteres'),
 })
-
-export function formatTicketRef(ticket: { id: string; title: string }) {
-  return `#${ticket.id.slice(0, 8)} (${ticket.title})`
-}
 
 const SLA_HOURS = { urgent: 4, high: 8, medium: 24, low: 72 }
 
@@ -72,7 +68,11 @@ export class TicketService {
 
   async getDetails(user: CurrentUser, id: string) {
     await this.getById(user, id)
-    return this.tickets.findByIdWithDetails(id)
+    const ticket = await this.tickets.findByIdWithDetails(id)
+    if (!ticket) {
+      throw new HttpError(404, 'not_found', 'Chamado não encontrado')
+    }
+    return ticket
   }
 
   async assign(user: CurrentUser, id: string) {

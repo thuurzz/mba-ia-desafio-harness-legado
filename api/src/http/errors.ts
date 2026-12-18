@@ -1,14 +1,5 @@
 import { NextFunction, Request, Response } from 'express'
-
-export class HttpError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-  ) {
-    super(message)
-  }
-}
+import { HttpError } from '../domain/errors'
 
 export function asyncHandler(fn: (req: any, res: Response, next: NextFunction) => Promise<any>) {
   return (req: Request, res: Response, next: NextFunction) => {

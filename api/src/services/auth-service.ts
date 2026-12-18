@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
-import { UserRepository } from '../repositories/user-repository'
+import type { UserRepository } from '../repositories/user-repository'
 
 export class EmailTakenError extends Error {}
 export class InvalidCredentialsError extends Error {}
@@ -37,5 +37,10 @@ export class AuthService {
     const ok = await bcrypt.compare(input.password, user.passwordHash)
     if (!ok) throw new InvalidCredentialsError('E-mail ou senha inválidos')
     return serializeUser(user)
+  }
+
+  async getById(id: string) {
+    const user = await this.users.findById(id)
+    return user ? serializeUser(user) : null
   }
 }
