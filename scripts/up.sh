@@ -96,15 +96,15 @@ log "migrando banco e carregando seed"
 # ---------------------------------------------------------------------------
 # Encerra processos anteriores desta cópia (idempotência do "up de novo").
 # ---------------------------------------------------------------------------
-for p in api worker front; do
-  pidfile="$STATE_DIR/$p.pid"
-  if [ -f "$pidfile" ]; then
-    old="$(cat "$pidfile")"
-    kill -TERM -- "-$old" 2>/dev/null || kill -TERM "$old" 2>/dev/null || true
-    rm -f "$pidfile"
+# Encerra processos anteriores desta cópia (idempotência do "up de novo").
+# Mata por PATH da worktree, não por PID — ver pitfall no down.sh.
+if [ -f "$STATE" ]; then
+  old_pids="$(pgrep -f "$ROOT" | grep -v -w "$$" || true)"
+  if [ -n "$old_pids" ]; then
+    echo "$old_pids" | xargs -r kill 2>/dev/null || true
+    sleep 1
   fi
-done
-sleep 1
+fi
 
 # ---------------------------------------------------------------------------
 # Sobe API, worker e front (sessões novas, para matar o grupo no down).

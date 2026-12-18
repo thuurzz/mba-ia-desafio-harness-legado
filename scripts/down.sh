@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Derruba só o que a subida DESTA cópia iniciou, sem afetar as outras.
-# O Postgres compartilhado é deixado de pé (outras cópias podem usá-lo).
+# Mata os processos pelo PATH da worktree (único por cópia) — não por PID,
+# porque `setsid` + `npm run` criam uma cadeia de processos cujo PID capturado
+# não é líder do grupo. O Postgres compartilhado fica de pé.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -20,25 +22,30 @@ fi
 # shellcheck disable=SC1090
 source "$STATE"
 
-# Encerra os processos desta cópia (grupo de processos, não só o npm).
-for p in api worker front; do
-  pidfile="$STATE_DIR/$p.pid"
-  if [ -f "$pidfile" ]; then
-    pid="$(cat "$pidfile")"
-    if kill -0 "$pid" 2>/dev/null; then
-      kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
-      log "$p encerrado (pid $pid)"
-    fi
-    rm -f "$pidfile"
+# Mata todo processo cujo comando aponta para este diretório de trabalho.
+# O pattern usa o caminho real (resolvido) para casar node/tsx/vite/npm/sh.
+# Exclui o próprio processo deste script ($$).
+kill_copy() {
+  local pids
+  pids="$(pgrep -f "$ROOT" | grep -v -w "$$" || true)"
+  if [ -n "$pids" ]; then
+    log "encerrando $(echo "$pids" | wc -l) processo(s) desta cópia"
+    echo "$pids" | xargs -r kill 2>/dev/null || true
   fi
-done
-sleep 1
+}
 
-# Remove o database DESTA cópia (não toca nos das outras).
+kill_copy
+sleep 2
+
+# Alguns netos (esbuild do tsx) podem demorar; garante com uma segunda passada.
+kill_copy
+
+# Remove o database DESTA cópia (não toca nos das outras), encerrando conexões.
 if [ -n "${DB_NAME:-}" ]; then
-  docker exec "$DB_CONTAINER" psql -U balcao -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" 2>/dev/null | grep -q 1 \
-    && docker exec "$DB_CONTAINER" dropdb -U balcao "$DB_NAME" \
-    && log "database $DB_NAME removido"
+  if docker exec "$DB_CONTAINER" psql -U balcao -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" 2>/dev/null | grep -q 1; then
+    docker exec "$DB_CONTAINER" dropdb -U balcao --force "$DB_NAME" \
+      && log "database $DB_NAME removido"
+  fi
 fi
 
 rm -f "$STATE"
